@@ -9,8 +9,10 @@ PR을 만드는 봇의 동작을 확인하는 시험용 저장소입니다. 브�
 | 요청 | 결과 |
 |---|---|
 | `GET /health` | `200 {"ok":true}` |
-| `GET /todos` | `200 {"items":[{"id":1,"title":"…"}]}` |
-| `POST /todos` `{"title":"…"}` | `201 {"id":1,"title":"…"}`. 제목은 1~100자이고, 아니면 `400 {"error":"…"}` |
+| `GET /todos` | `200 {"items":[{"id":1,"title":"…","done":false}]}` |
+| `POST /todos` `{"title":"…"}` | `201 {"id":1,"title":"…","done":false}`. 제목은 1~100자이고, 아니면 `400 {"error":"…"}` |
+| `POST /todos/{id}/complete` | 완료로 표시하고 `200 {"id":1,"title":"…","done":true}`. 없는 번호면 `404 {"error":"…"}` |
+| `POST /todos/{id}/reopen` | 완료를 되돌리고 `200 {"id":1,"title":"…","done":false}`. 없는 번호면 `404 {"error":"…"}` |
 
 ## 명령
 
