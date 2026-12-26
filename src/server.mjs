@@ -26,6 +26,11 @@ export function createApp(todos = new Todos()) {
       const item = todos.add((await readJson(req))?.title);
       return item ? send(res, 201, item) : send(res, 400, { error: "title은 1~100자여야 합니다" });
     }
+    const mark = req.method === "POST" && pathname.match(/^\/todos\/([1-9]\d*)\/(complete|reopen)$/);
+    if (mark) {
+      const item = todos.setDone(Number(mark[1]), mark[2] === "complete");
+      return item ? send(res, 200, item) : send(res, 404, { error: "없는 할 일입니다" });
+    }
     return send(res, 404, { error: "없는 주소입니다" });
   });
 }
