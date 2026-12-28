@@ -20,7 +20,7 @@ async function readJson(req) {
 export function createApp(todos = new Todos()) {
   return createServer(async (req, res) => {
     const { pathname } = new URL(req.url, "http://localhost");
-    if (req.method === "GET" && pathname === "/health") return send(res, 200, { ok: true });
+    if (req.method === "GET" && pathname === "/health") return send(res, 200, { ok: true, checked_at: new Date().toISOString() });
     if (req.method === "GET" && pathname === "/todos") return send(res, 200, { items: todos.list() });
     if (req.method === "POST" && pathname === "/todos") {
       const item = todos.add((await readJson(req))?.title);
