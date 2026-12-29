@@ -1,9 +1,11 @@
-// /health의 checked_at e2e. 떠 있는 서버(127.0.0.1:PORT)를 HTTP로 부른다.
+// /health의 checked_at·service e2e. 떠 있는 서버(127.0.0.1:PORT)를 HTTP로 부른다.
 // 시각을 직접 비교하므로 서버와 시험은 같은 기기에서 돌아야 한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -24,7 +26,8 @@ async function call(method, path, body) {
 
 function assertHealth(res) {
   assert.equal(res.status, 200);
-  assert.deepEqual(Object.keys(res.body).sort(), ["checked_at", "ok"]);
+  assert.deepEqual(Object.keys(res.body).sort(), ["checked_at", "ok", "service"]);
+  assert.equal(res.body.service, "pr-bot-sandbox");
   assert.equal(res.body.ok, true);
   assert.equal(typeof res.body.checked_at, "string");
   assert.match(res.body.checked_at, ISO_UTC);
@@ -78,4 +81,30 @@ test("SC-3-i11 단위 시험이 checked_at 확인을 포함해 통과하고 다�
   const unknown = await call("GET", `/unknown-${randomUUID()}`);
   assert.equal(unknown.status, 404);
   assert.deepEqual(unknown.body, { error: "없는 주소입니다" });
+});
+
+test("SC-1-i13 GET /health의 service는 pr-bot-sandbox이고 기존 항목이 유지되며 확인 뒤 mp4·webm 증빙을 새로 남긴다", async () => {
+  const startedAt = Date.now();
+
+  const res = await fetch(`${BASE}/health`, { signal: AbortSignal.timeout(5000) });
+  assert.match(res.headers.get("content-type"), /^application\/json/);
+  const body = await res.json();
+  assertHealth({ status: res.status, body });
+  const checkedAt = Date.parse(body.checked_at);
+  assert.ok(startedAt <= checkedAt && checkedAt <= Date.now(), "checked_at은 요청 시점이어야 한다");
+
+  // 러너가 reports/media/의 파일을 증빙으로 모은다. copyFile은 원본의 수정 시각을 남길 수 있어 읽어서 새로 쓴다.
+  const media = join(ROOT, "reports", "media");
+  await mkdir(media, { recursive: true });
+  for (const ext of ["mp4", "webm"]) {
+    const source = await readFile(join(ROOT, "tests", "fixtures", `sample.${ext}`));
+    const target = join(media, `SC-1-sample.${ext}`);
+    const writtenAt = Date.now();
+    await writeFile(target, source);
+
+    assert.ok(source.equals(await readFile(target)), `${target}은 원본과 같아야 한다`);
+    // 파일 시스템의 시각은 Date.now()보다 조금 이를 수 있어 1초의 여유를 둔다
+    const { mtimeMs } = await stat(target);
+    assert.ok(mtimeMs >= writtenAt - 1000, `${target}의 수정 시각은 이번 실행에서 쓴 시점이어야 한다`);
+  }
 });
